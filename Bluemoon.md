@@ -16,7 +16,7 @@ Reference: [BlueMoon: 2021 | ART3M1S](https://art3m1s.gitbook.io/art3m1s/lab-ass
 
 Before scanning, the local subnet was swept with a passive ARP capture to identify which hosts were live and to pick out the target VM among them. The vendor string `PCS Systemtechnik GmbH` is the Oracle VirtualBox NIC vendor, which is how `192.168.0.202` was identified as the lab target rather than another device on the network.
 
-![ARP scan identifying live hosts, with the VirtualBox NIC at 192.168.0.202](./screenshots/01-arp-scan.png)
+![ARP scan identifying live hosts, with the VirtualBox NIC at 192.168.0.202](./01-arp-scan.png)
 
 *Figure 1: ARP scan output. The VirtualBox vendor tag on `192.168.0.202` confirms it as the target VM.*
 
@@ -28,19 +28,19 @@ With the target confirmed, an aggressive Nmap scan (`-sC -sV -Pn -vv`) was run t
 nmap -sC -sV -Pn -vv -oN bluemoon_nmap.txt 192.168.0.202
 ```
 
-![Nmap scan starting against the target](./screenshots/02-nmap-scan-start.png)
+![Nmap scan starting against the target](./02-nmap-scan-start.png)
 
 *Figure 2: Nmap scan launched against `192.168.0.202`, showing the SYN stealth scan discovering ports 21, 22 and 80.*
 
-![Nmap results showing vsftpd, OpenSSH and the SSH host keys](./screenshots/03-nmap-scan-ports.png)
+![Nmap results showing vsftpd, OpenSSH and the SSH host keys](./03-nmap-scan-ports.png)
 
 *Figure 3: Service/version detection confirms `vsftpd 3.0.3` on FTP and `OpenSSH 7.9p1` on SSH, with host key fingerprints.*
 
-![Nmap results showing the Apache HTTP service and page title](./screenshots/04-nmap-scan-details.png)
+![Nmap results showing the Apache HTTP service and page title](./04-nmap-scan-details.png)
 
 *Figure 4: Apache httpd 2.4.38 on port 80, with the page title `BlueMoon:2021`, confirming the web service is in scope.*
 
-![Nmap scan completing](./screenshots/05-nmap-scan-complete.png)
+![Nmap scan completing](./05-nmap-scan-complete.png)
 
 *Figure 5: Scan completes — 1 host up, 3 open ports found.*
 
@@ -54,13 +54,13 @@ Browsing to `http://192.168.0.202` returned a generic maintenance page, which ga
 
 Further directory/content discovery led to `http://192.168.0.202/hidden_text`:
 
-![Maintenance page shown at the web root](./screenshots/06-web-maintenance-page.png)
+![Maintenance page shown at the web root](./06-web-maintenance-page.png)
 
 *Figure 6: The default page at `/hidden_text` as rendered in the browser.*
 
 Inspecting that page revealed a **QR code image** with an accompanying note containing a leaked FTP automation script:
 
-![QR code and note leaking an FTP automation script with credentials](./screenshots/07-leaked-ftp-creds-qr.png)
+![QR code and note leaking an FTP automation script with credentials](./07-leaked-ftp-creds-qr.png)
 
 *Figure 7: The leaked note embeds a bash script that hardcodes FTP credentials — a classic information-disclosure flaw.*
 
@@ -90,7 +90,7 @@ Password: ftpp@ssword
 230 Login successful.
 ```
 
-![FTP login successful and directory listing showing information.txt and p_lists.txt](./screenshots/08-ftp-login-listing.png)
+![FTP login successful and directory listing showing information.txt and p_lists.txt](./08-ftp-login-listing.png)
 
 *Figure 8: Logged into FTP as `userftp`; the directory listing shows two retrievable files.*
 
@@ -102,7 +102,7 @@ ftp> ls -la
 ftp> mget *
 ```
 
-![FTP file transfer completing for both files](./screenshots/09-ftp-download-complete.png)
+![FTP file transfer completing for both files](./09-ftp-download-complete.png)
 
 *Figure 9: Both files downloaded successfully — `information.txt` (147 bytes) and `p_lists.txt` (363 bytes).*
 
@@ -121,7 +121,7 @@ With a candidate username and a small, targeted wordlist in hand, the next logic
 hydra -l robin -P p_lists.txt ssh://192.168.0.202
 ```
 
-![Hydra successfully cracking the SSH password for robin](./screenshots/10-hydra-bruteforce.png)
+![Hydra successfully cracking the SSH password for robin](./10-hydra-bruteforce.png)
 
 *Figure 10: Hydra finds a valid password for `robin` on the first attempt, confirming the wordlist was tailored to this account.*
 
@@ -135,7 +135,7 @@ hydra -l robin -P p_lists.txt ssh://192.168.0.202
 ssh robin@192.168.0.202
 ```
 
-![SSH login as robin succeeding](./screenshots/11-ssh-login.png)
+![SSH login as robin succeeding](./11-ssh-login.png)
 
 *Figure 11: SSH session established as `robin` on the BlueMoon host.*
 
@@ -167,7 +167,7 @@ User robin may run the following commands on bluemoon:
 
 Inspecting the script showed it reads free-text input and then executes that input directly as a shell command (`$feedback`), with no sanitization. That is a command-injection flaw: whatever is typed as "feedback" is run as-is.
 
-![User flag retrieved, sudo -l output, and feedback.sh script content](./screenshots/12-user-flag-sudo-feedback-script.png)
+![User flag retrieved, sudo -l output, and feedback.sh script content](./12-user-flag-sudo-feedback-script.png)
 
 *Figure 12: The user flag, the sudo rule allowing `feedback.sh` to run as `jerry`, and the vulnerable script itself.*
 
@@ -192,7 +192,7 @@ sudo -u jerry /home/robin/project/feedback.sh
 - Name: `x`
 - Feedback: `/bin/bash`
 
-![Shell escalated to jerry, who is in the docker group](./screenshots/13-feedback-script-exploit-jerry.png)
+![Shell escalated to jerry, who is in the docker group](./13-feedback-script-exploit-jerry.png)
 
 *Figure 13: `whoami` and `id` confirm the shell is now running as `jerry`, a member of the `docker` group.*
 
@@ -215,7 +215,7 @@ Being in the `docker` group without being `root` is a well-known privilege-escal
 docker images
 ```
 
-![Docker images available to jerry](./screenshots/14-docker-images.png)
+![Docker images available to jerry](./14-docker-images.png)
 
 *Figure 14: An `alpine` image is already available, which is enough to mount the host filesystem.*
 
@@ -230,7 +230,7 @@ The host's root filesystem was mounted into a new container and the container wa
 docker run -v /:/mnt --rm -it alpine chroot /mnt sh
 ```
 
-![whoami and id confirming root after the Docker escape](./screenshots/15-docker-root-escape.png)
+![whoami and id confirming root after the Docker escape](./15-docker-root-escape.png)
 
 *Figure 15: After the chroot, `whoami` returns `root` and `id` shows `uid=0(root)` — full root access on the host.*
 
@@ -249,7 +249,7 @@ uid=0(root) gid=0(root) groups=0(root),1(daemon),2(bin),3(sys),4(adm),6(disk),10
 # cat /root/root.txt
 ```
 
-![Root flag captured](./screenshots/16-root-flag.png)
+![Root flag captured](./16-root-flag.png)
 
 *Figure 16: Root flag retrieved, confirming root was successfully obtained — `Fl4g{r00t-H4ckTh3P14n3t0nc34g41n}`.*
 
